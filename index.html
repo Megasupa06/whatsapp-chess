@@ -51,7 +51,7 @@ input{width:100%;background:#0b1220;color:#e5e7eb;border:1px solid #475569;borde
 <strong>Moves</strong><div id="moves">No moves yet.</div>
 <div class="small" id="role" style="margin-top:8px">You haven't joined a game yet.</div>
 </section>
-<div class="small" style="margin:12px 2px">Both players need an internet connection and must keep the game page open. This version uses a peer-to-peer connection; it does not save games after both players leave. If the connection drops, reload the invitation link and reconnect.</div>
+<div class="small" style="margin:12px 2px">Both players need an internet connection and must keep the game page open. This version uses PeerJS for matchmaking and a direct peer-to-peer connection. It does not save games after both players leave. If PeerJS is blocked by your network, room creation will fail; try another Wi-Fi/mobile network or a VPN, or use a hosted database-based multiplayer service instead.</div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
@@ -61,7 +61,7 @@ const $=id=>document.getElementById(id);
 if(typeof Chess==="undefined"||typeof Peer==="undefined"){$("status").textContent="Could not load the game libraries. Check your internet connection and reload.";return;}
 const game=new Chess(),glyph={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
 let role=null,peer=null,conn=null,room=null,selected=null,targets=[],last=[],flipped=false,ready=false;
-const fromLink=location.hash.match(/room=([a-z0-9-]+)/i);
+const fromLink=location.hash.match(/(?:peer|room)=([a-z0-9-]+)/i);
 function setStatus(t){$("status").textContent=t;}
 function render(){
  const board=$("board");board.innerHTML="";const arr=game.board();
@@ -108,20 +108,42 @@ function attach(c){
 function makeRoom(){
  if(peer)peer.destroy();if(conn)conn.close();
  role="w";ready=false;game.reset();last=[];selected=null;targets=[];flipped=false;
- room=Math.random().toString(36).slice(2,10);const peerId="chess-"+room;
- setStatus("Creating your room…");
- peer=new Peer(peerId);
- peer.on("open",()=>{const url=location.href.split("#")[0]+"#room="+room;$("invite").textContent=url;$("invite").style.display="block";$("invitePanel").style.display="block";$("copyLink").disabled=false;setStatus("Room ready. Send the invitation link; waiting for Black to join.");render();});
+ $("invitePanel").style.display="none";$("copyLink").disabled=true;
+ setStatus("Connecting to the matchmaking service…");
+ // Let PeerJS allocate a unique ID. Hard-coded IDs can collide with other users.
+ peer=new Peer(undefined,{debug:1});
+ peer.on("open",id=>{
+  room=id;
+  const url=location.href.split("#")[0]+"#peer="+encodeURIComponent(id);
+  $("invite").textContent=url;$("invite").style.display="block";
+  $("invitePanel").style.display="block";$("copyLink").disabled=false;
+  setStatus("Room created. Send the invitation link and wait for Black to join.");
+  render();
+ });
  peer.on("connection",c=>{if(conn){c.close();return;}attach(c);});
- peer.on("error",e=>setStatus("Couldn't create room ("+e.type+"). Tap New game to try again."));
+ peer.on("disconnected",()=>setStatus("Matchmaking server disconnected. Your existing game connection may still work; reload to reconnect."));
+ peer.on("error",e=>{
+  const msg=e.type==="network"
+   ?"Cannot reach PeerJS matchmaking over the network. Check Wi-Fi/mobile data, VPN or browser blocking; if it persists, this network may block PeerJS."
+   :"Couldn't create room ("+e.type+"): "+(e.message||"Please try again.");
+  setStatus(msg);
+ });
  render();
 }
 function joinRoom(id){
  if(peer)peer.destroy();role="b";ready=false;room=id;flipped=true;game.reset();render();
- setStatus("Joining game…");
- peer=new Peer();
- peer.on("open",()=>{const c=peer.connect("chess-"+id,{reliable:true});attach(c);});
- peer.on("error",e=>setStatus("Couldn't join ("+e.type+"). Ask the White player to create a fresh link."));
+ setStatus("Connecting to matchmaking service…");
+ peer=new Peer(undefined,{debug:1});
+ peer.on("open",()=>{
+  setStatus("Matchmaking connected. Contacting White's game…");
+  const c=peer.connect(id,{reliable:true});attach(c);
+ });
+ peer.on("error",e=>{
+  const msg=e.type==="network"
+   ?"Cannot reach PeerJS matchmaking. Check your connection, VPN or browser network restrictions."
+   :"Couldn't join ("+e.type+"): "+(e.message||"Ask White to create a fresh link.");
+  setStatus(msg);
+ });
 }
 $("create").onclick=makeRoom;
 $("new").onclick=()=>{if(confirm("Start a new game? This will disconnect the current match.")){location.hash="";$("invitePanel").style.display="none";$("copyLink").disabled=true;makeRoom();}};
