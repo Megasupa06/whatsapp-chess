@@ -1,106 +1,133 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WhatsApp Chess</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live WhatsApp Chess</title>
 <style>
-:root{--light:#f0d9b5;--dark:#b58863;--accent:#2563eb}
+:root{--light:#f0d9b5;--dark:#b58863}
 *{box-sizing:border-box}body{margin:0;background:#111827;color:#f9fafb;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:620px;margin:auto;padding:18px}
-h1{font-size:1.5rem;margin:4px 0 8px}.sub{color:#cbd5e1;font-size:.94rem;line-height:1.45}
+main{max-width:650px;margin:auto;padding:16px}
+h1{font-size:1.55rem;margin:4px 0 8px}.sub,.small{color:#cbd5e1;line-height:1.45}.sub{font-size:.94rem}
 #status{margin:14px 0;padding:12px;border-radius:10px;background:#263449;font-weight:650}
-#board{display:grid;grid-template-columns:repeat(8,1fr);width:min(92vw,560px);margin:12px auto;border:5px solid #5b4635;border-radius:5px;overflow:hidden;touch-action:manipulation}
-.square{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(27px,8vw,54px);cursor:pointer;position:relative;user-select:none}
-.light{background:var(--light)}.dark{background:var(--dark)}.selected{outline:4px solid #facc15;outline-offset:-4px}.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#166534;opacity:.65;position:absolute}.last{box-shadow:inset 0 0 0 4px #facc1580}
+#board{display:grid;grid-template-columns:repeat(9,1fr);width:min(96vw,600px);margin:12px auto;border:5px solid #5b4635;border-radius:5px;overflow:hidden;touch-action:manipulation}
+.square,.coord{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;user-select:none}
+.square{font-size:clamp(25px,7.2vw,52px);cursor:pointer}
+.light{background:var(--light)}.dark{background:var(--dark)}
+.coord{background:#e8e0d3;color:#493b30;font-size:clamp(11px,3vw,16px);font-weight:800;cursor:default}
+.corner{background:#e8e0d3}
+.piece-white{color:#fff;text-shadow:0 1px 2px #111,0 0 3px #111}
+.piece-black{color:#111;text-shadow:0 1px 1px #fff8}
+.selected{outline:4px solid #facc15;outline-offset:-4px}
+.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#166534;opacity:.65;position:absolute}
+.last{box-shadow:inset 0 0 0 4px #facc1580}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
-button{border:0;border-radius:9px;padding:12px 10px;font-weight:700;font-size:15px;background:#2563eb;color:white;cursor:pointer}button.secondary{background:#475569}button:disabled{opacity:.45}
+button{border:0;border-radius:9px;padding:12px 10px;font-weight:700;font-size:15px;background:#2563eb;color:white;cursor:pointer}
+button.secondary{background:#475569}button:disabled{opacity:.45}
 .panel{background:#1f2937;padding:13px;border-radius:12px;margin-top:12px}
-textarea{width:100%;min-height:86px;background:#0b1220;color:#e5e7eb;border:1px solid #475569;border-radius:8px;padding:10px;font:13px ui-monospace,monospace}
-label{display:block;font-weight:650;margin:6px 0}.small{font-size:.84rem;color:#cbd5e1;line-height:1.45}
-#moves{min-height:24px;line-height:1.6;overflow-wrap:anywhere}
+input{width:100%;background:#0b1220;color:#e5e7eb;border:1px solid #475569;border-radius:8px;padding:11px;font-size:15px}
+.small{font-size:.84rem}#moves{line-height:1.7;overflow-wrap:anywhere}
+#invite{display:none;overflow-wrap:anywhere;color:#93c5fd}
 </style>
 </head>
 <body><main>
-<h1>♟ WhatsApp Chess</h1>
-<div class="sub">Take turns on the same game, even from different phones. Make your move, send the position code in WhatsApp, and your opponent loads it to continue.</div>
-<div id="status" role="status">Loading chess…</div>
+<h1>♟ Live WhatsApp Chess</h1>
+<div class="sub">Create a room and send the invitation link to your opponent. Moves sync automatically while both players are connected.</div>
+<div id="status" role="status">Choose “Create game” to start a new match.</div>
+<div class="controls">
+<button id="create">Create game (White)</button>
+<button class="secondary" id="copyLink" disabled>Copy invitation link</button>
+</div>
+<div class="panel" id="invitePanel" style="display:none">
+<strong>Send this link to your opponent</strong>
+<p id="invite"></p>
+<div class="small">Your opponent opens this link and joins as Black.</div>
+</div>
 <div id="board" aria-label="Chessboard"></div>
 <div class="controls">
-<button id="share">Copy move to send</button>
 <button class="secondary" id="flip">Flip board</button>
-<button class="secondary" id="undo">Undo move</button>
-<button class="secondary" id="reset">New game</button>
+<button class="secondary" id="new">New game</button>
 </div>
 <section class="panel">
-<label for="code">Load the code your opponent sent</label>
-<textarea id="code" placeholder="Paste the CHESS1 code from WhatsApp here…"></textarea>
-<div class="controls"><button id="load">Load opponent's move</button><button class="secondary" id="copy">Copy current code</button></div>
-<div class="small">After each move, tap “Copy move to send” and send the copied code in WhatsApp. The other player pastes it here, loads it, then makes their move. Both players should always use the newest code.</div>
+<strong>Moves</strong><div id="moves">No moves yet.</div>
+<div class="small" id="role" style="margin-top:8px">You haven't joined a game yet.</div>
 </section>
-<section class="panel"><strong>Moves</strong><div id="moves"></div></section>
-<div class="small" style="margin:12px 2px">Tap a piece, then tap its destination. Legal chess moves are enforced. Promotion defaults to a queen. This page needs an internet connection to load its chess rules library the first time it opens.</div>
+<div class="small" style="margin:12px 2px">Both players need an internet connection and must keep the game page open. This version uses a peer-to-peer connection; it does not save games after both players leave. If the connection drops, reload the invitation link and reconnect.</div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
-(() => {
- const $=id=>document.getElementById(id);
- if(typeof Chess==="undefined"){ $("status").textContent="Could not load chess rules. Connect to the internet and reopen this file."; return; }
- const game=new Chess(); let flipped=false,selected=null,targets=[];
- const glyph={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
- let last=[];
- function squareName(r,c){return "abcdefgh"[c]+(8-r)}
- function render(){
-   const board=$("board");board.innerHTML="";
-   const arr=game.board();
-   for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
-     const r=flipped?7-vr:vr,c=flipped?7-vc:vc,sq=squareName(r,c),piece=arr[r][c];
-     const el=document.createElement("div");el.className="square "+((r+c)%2?"dark":"light");
-     if(selected===sq)el.classList.add("selected");
-     if(targets.includes(sq))el.classList.add("target");
-     if(last.includes(sq))el.classList.add("last");
-     if(piece)el.textContent=glyph[piece.color+piece.type];
-     el.setAttribute("aria-label",sq+(piece?" "+piece.type:""));
-     el.addEventListener("click",()=>tap(sq));board.appendChild(el);
-   }
-   let s=game.turn()==="w"?"White to move":"Black to move";
-   if(game.in_checkmate())s="Checkmate — "+(game.turn()==="w"?"Black":"White")+" wins!";
-   else if(game.in_draw())s="Draw game";
-   else if(game.in_check())s+=" — check!";
-   $("status").textContent=s;
-   $("moves").textContent=game.history().length?game.history().map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):"No moves yet.";
-   $("undo").disabled=game.history().length===0;
+(()=>{
+const $=id=>document.getElementById(id);
+if(typeof Chess==="undefined"||typeof Peer==="undefined"){$("status").textContent="Could not load the game libraries. Check your internet connection and reload.";return;}
+const game=new Chess(),glyph={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
+let role=null,peer=null,conn=null,room=null,selected=null,targets=[],last=[],flipped=false,ready=false;
+const fromLink=location.hash.match(/room=([a-z0-9-]+)/i);
+function setStatus(t){$("status").textContent=t;}
+function render(){
+ const board=$("board");board.innerHTML="";const arr=game.board();
+ for(let vr=0;vr<8;vr++){
+  const r=flipped?7-vr:vr,rank=document.createElement("div");rank.className="coord";rank.textContent=8-r;board.appendChild(rank);
+  for(let vc=0;vc<8;vc++){
+   const c=flipped?7-vc:vc,sq="abcdefgh"[c]+(8-r),piece=arr[r][c],el=document.createElement("div");
+   el.className="square "+((r+c)%2?"dark":"light");
+   if(selected===sq)el.classList.add("selected");if(targets.includes(sq))el.classList.add("target");if(last.includes(sq))el.classList.add("last");
+   if(piece){el.textContent=glyph[piece.color+piece.type];el.classList.add(piece.color==="w"?"piece-white":"piece-black");}
+   el.setAttribute("aria-label",sq+(piece?" "+piece.type:""));el.addEventListener("click",()=>tap(sq));board.appendChild(el);
+  }
  }
- function tap(sq){
-   if(game.game_over())return;
-   if(selected){
-     const move=game.move({from:selected,to:sq,promotion:"q"});
-     if(move){last=[move.from,move.to];selected=null;targets=[];render();return;}
-   }
-   const p=game.get(sq);
-   if(p&&p.color===game.turn()){
-     selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);
-   }else{selected=null;targets=[];}
-   render();
+ const corner=document.createElement("div");corner.className="coord corner";board.appendChild(corner);
+ for(let vc=0;vc<8;vc++){const c=flipped?7-vc:vc,e=document.createElement("div");e.className="coord";e.textContent="abcdefgh"[c];board.appendChild(e);}
+ let s=role?((game.turn()===role?"Your turn":"Opponent's turn")+" — you are "+(role==="w"?"White":"Black")):"Create or join a game";
+ if(game.in_checkmate())s="Checkmate — "+(game.turn()==="w"?"Black":"White")+" wins!";
+ else if(game.in_draw())s="Draw game";
+ else if(game.in_check())s+=" — check!";
+ $("moves").textContent=game.history().length?game.history().map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):"No moves yet.";
+ $("role").textContent=role?(role==="w"?"You play White.":"You play Black."):"Not connected to a game.";
+}
+function tap(sq){
+ if(!ready||!role||game.game_over()||game.turn()!==role)return;
+ if(selected){const move=game.move({from:selected,to:sq,promotion:"q"});if(move){last=[move.from,move.to];selected=null;targets=[];render();send({type:"position",fen:game.fen(),last, san:move.san});return;}}
+ const p=game.get(sq);if(p&&p.color===role){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);}else{selected=null;targets=[];}render();
+}
+function send(data){if(conn&&conn.open)conn.send(data);}
+function onData(data){
+ if(!data||typeof data!=="object")return;
+ if(data.type==="init"||data.type==="position"){
+  if(typeof data.fen!=="string")return;
+  const ok=game.load(data.fen);if(!ok){setStatus("Received an invalid board position.");return;}
+  last=Array.isArray(data.last)?data.last:[];selected=null;targets=[];render();
+  if(data.type==="init"){ready=true;setStatus("Connected! You are Black. White moves first.");}
+  else setStatus(game.turn()===role?"Your turn.":"Opponent's turn.");
  }
- function encode(){return "CHESS1 "+game.fen();}
- function decode(raw){
-   const t=raw.trim();
-   const fen=t.startsWith("CHESS1 ")?t.slice(7).trim():t;
-   const test=new Chess();
-   if(!test.load(fen))throw new Error("That code doesn't contain a valid chess position.");
-   game.load(fen);selected=null;targets=[];last=[];render();
- }
- async function copyText(t){
-   try{await navigator.clipboard.writeText(t);$("status").textContent="Code copied — paste it into WhatsApp.";}
-   catch(e){$("code").value=t;$("code").focus();$("code").select();$("status").textContent="Select and copy the code from the box, then paste it into WhatsApp.";}
- }
- $("share").onclick=()=>copyText(encode());
- $("copy").onclick=()=>copyText(encode());
- $("load").onclick=()=>{try{decode($("code").value);$("status").textContent="Position loaded. "+(game.turn()==="w"?"White":"Black")+" to move.";}catch(e){$("status").textContent=e.message;}};
- $("flip").onclick=()=>{flipped=!flipped;render();};
- $("undo").onclick=()=>{game.undo();selected=null;targets=[];last=[];render();};
- $("reset").onclick=()=>{if(confirm("Start a new game? This clears the current position.")){game.reset();selected=null;targets=[];last=[];$("code").value="";render();}};
+}
+function attach(c){
+ conn=c;c.on("open",()=>{if(role==="w"){ready=true;c.send({type:"init",fen:game.fen(),last:[]});setStatus("Opponent connected. You are White — make the first move.");}else{setStatus("Connected. Waiting for White's position…");}});
+ c.on("data",onData);c.on("close",()=>{ready=false;setStatus("Opponent disconnected. Reopen the invitation link to reconnect.");});
+ c.on("error",e=>setStatus("Connection issue: "+e.message));
+}
+function makeRoom(){
+ if(peer)peer.destroy();if(conn)conn.close();
+ role="w";ready=false;game.reset();last=[];selected=null;targets=[];flipped=false;
+ room=Math.random().toString(36).slice(2,10);const peerId="chess-"+room;
+ setStatus("Creating your room…");
+ peer=new Peer(peerId);
+ peer.on("open",()=>{const url=location.href.split("#")[0]+"#room="+room;$("invite").textContent=url;$("invite").style.display="block";$("invitePanel").style.display="block";$("copyLink").disabled=false;setStatus("Room ready. Send the invitation link; waiting for Black to join.");render();});
+ peer.on("connection",c=>{if(conn){c.close();return;}attach(c);});
+ peer.on("error",e=>setStatus("Couldn't create room ("+e.type+"). Tap New game to try again."));
  render();
+}
+function joinRoom(id){
+ if(peer)peer.destroy();role="b";ready=false;room=id;flipped=true;game.reset();render();
+ setStatus("Joining game…");
+ peer=new Peer();
+ peer.on("open",()=>{const c=peer.connect("chess-"+id,{reliable:true});attach(c);});
+ peer.on("error",e=>setStatus("Couldn't join ("+e.type+"). Ask the White player to create a fresh link."));
+}
+$("create").onclick=makeRoom;
+$("new").onclick=()=>{if(confirm("Start a new game? This will disconnect the current match.")){location.hash="";$("invitePanel").style.display="none";$("copyLink").disabled=true;makeRoom();}};
+$("copyLink").onclick=async()=>{const text=$("invite").textContent;try{await navigator.clipboard.writeText(text);setStatus("Invitation link copied. Send it on WhatsApp.");}catch(e){setStatus("Copy the invitation link shown above and send it on WhatsApp.");}};
+$("flip").onclick=()=>{flipped=!flipped;render();};
+render();
+if(fromLink)joinRoom(fromLink[1]);
 })();
 </script></body></html>
