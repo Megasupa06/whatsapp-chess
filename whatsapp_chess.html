@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp Chess</title>
+<style>
+:root{--light:#f0d9b5;--dark:#b58863;--accent:#2563eb}
+*{box-sizing:border-box}body{margin:0;background:#111827;color:#f9fafb;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:620px;margin:auto;padding:18px}
+h1{font-size:1.5rem;margin:4px 0 8px}.sub{color:#cbd5e1;font-size:.94rem;line-height:1.45}
+#status{margin:14px 0;padding:12px;border-radius:10px;background:#263449;font-weight:650}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:min(92vw,560px);margin:12px auto;border:5px solid #5b4635;border-radius:5px;overflow:hidden;touch-action:manipulation}
+.square{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(27px,8vw,54px);cursor:pointer;position:relative;user-select:none}
+.light{background:var(--light)}.dark{background:var(--dark)}.selected{outline:4px solid #facc15;outline-offset:-4px}.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#166534;opacity:.65;position:absolute}.last{box-shadow:inset 0 0 0 4px #facc1580}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+button{border:0;border-radius:9px;padding:12px 10px;font-weight:700;font-size:15px;background:#2563eb;color:white;cursor:pointer}button.secondary{background:#475569}button:disabled{opacity:.45}
+.panel{background:#1f2937;padding:13px;border-radius:12px;margin-top:12px}
+textarea{width:100%;min-height:86px;background:#0b1220;color:#e5e7eb;border:1px solid #475569;border-radius:8px;padding:10px;font:13px ui-monospace,monospace}
+label{display:block;font-weight:650;margin:6px 0}.small{font-size:.84rem;color:#cbd5e1;line-height:1.45}
+#moves{min-height:24px;line-height:1.6;overflow-wrap:anywhere}
+</style>
+</head>
+<body><main>
+<h1>♟ WhatsApp Chess</h1>
+<div class="sub">Take turns on the same game, even from different phones. Make your move, send the position code in WhatsApp, and your opponent loads it to continue.</div>
+<div id="status" role="status">Loading chess…</div>
+<div id="board" aria-label="Chessboard"></div>
+<div class="controls">
+<button id="share">Copy move to send</button>
+<button class="secondary" id="flip">Flip board</button>
+<button class="secondary" id="undo">Undo move</button>
+<button class="secondary" id="reset">New game</button>
+</div>
+<section class="panel">
+<label for="code">Load the code your opponent sent</label>
+<textarea id="code" placeholder="Paste the CHESS1 code from WhatsApp here…"></textarea>
+<div class="controls"><button id="load">Load opponent's move</button><button class="secondary" id="copy">Copy current code</button></div>
+<div class="small">After each move, tap “Copy move to send” and send the copied code in WhatsApp. The other player pastes it here, loads it, then makes their move. Both players should always use the newest code.</div>
+</section>
+<section class="panel"><strong>Moves</strong><div id="moves"></div></section>
+<div class="small" style="margin:12px 2px">Tap a piece, then tap its destination. Legal chess moves are enforced. Promotion defaults to a queen. This page needs an internet connection to load its chess rules library the first time it opens.</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ if(typeof Chess==="undefined"){ $("status").textContent="Could not load chess rules. Connect to the internet and reopen this file."; return; }
+ const game=new Chess(); let flipped=false,selected=null,targets=[];
+ const glyph={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
+ let last=[];
+ function squareName(r,c){return "abcdefgh"[c]+(8-r)}
+ function render(){
+   const board=$("board");board.innerHTML="";
+   const arr=game.board();
+   for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
+     const r=flipped?7-vr:vr,c=flipped?7-vc:vc,sq=squareName(r,c),piece=arr[r][c];
+     const el=document.createElement("div");el.className="square "+((r+c)%2?"dark":"light");
+     if(selected===sq)el.classList.add("selected");
+     if(targets.includes(sq))el.classList.add("target");
+     if(last.includes(sq))el.classList.add("last");
+     if(piece)el.textContent=glyph[piece.color+piece.type];
+     el.setAttribute("aria-label",sq+(piece?" "+piece.type:""));
+     el.addEventListener("click",()=>tap(sq));board.appendChild(el);
+   }
+   let s=game.turn()==="w"?"White to move":"Black to move";
+   if(game.in_checkmate())s="Checkmate — "+(game.turn()==="w"?"Black":"White")+" wins!";
+   else if(game.in_draw())s="Draw game";
+   else if(game.in_check())s+=" — check!";
+   $("status").textContent=s;
+   $("moves").textContent=game.history().length?game.history().map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):"No moves yet.";
+   $("undo").disabled=game.history().length===0;
+ }
+ function tap(sq){
+   if(game.game_over())return;
+   if(selected){
+     const move=game.move({from:selected,to:sq,promotion:"q"});
+     if(move){last=[move.from,move.to];selected=null;targets=[];render();return;}
+   }
+   const p=game.get(sq);
+   if(p&&p.color===game.turn()){
+     selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);
+   }else{selected=null;targets=[];}
+   render();
+ }
+ function encode(){return "CHESS1 "+game.fen();}
+ function decode(raw){
+   const t=raw.trim();
+   const fen=t.startsWith("CHESS1 ")?t.slice(7).trim():t;
+   const test=new Chess();
+   if(!test.load(fen))throw new Error("That code doesn't contain a valid chess position.");
+   game.load(fen);selected=null;targets=[];last=[];render();
+ }
+ async function copyText(t){
+   try{await navigator.clipboard.writeText(t);$("status").textContent="Code copied — paste it into WhatsApp.";}
+   catch(e){$("code").value=t;$("code").focus();$("code").select();$("status").textContent="Select and copy the code from the box, then paste it into WhatsApp.";}
+ }
+ $("share").onclick=()=>copyText(encode());
+ $("copy").onclick=()=>copyText(encode());
+ $("load").onclick=()=>{try{decode($("code").value);$("status").textContent="Position loaded. "+(game.turn()==="w"?"White":"Black")+" to move.";}catch(e){$("status").textContent=e.message;}};
+ $("flip").onclick=()=>{flipped=!flipped;render();};
+ $("undo").onclick=()=>{game.undo();selected=null;targets=[];last=[];render();};
+ $("reset").onclick=()=>{if(confirm("Start a new game? This clears the current position.")){game.reset();selected=null;targets=[];last=[];$("code").value="";render();}};
+ render();
+})();
+</script></body></html>
