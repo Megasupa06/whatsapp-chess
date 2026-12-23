@@ -1,155 +1,479 @@
+
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Live WhatsApp Chess</title>
+
 <style>
 :root{--light:#f0d9b5;--dark:#b58863}
-*{box-sizing:border-box}body{margin:0;background:#111827;color:#f9fafb;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+body{
+ margin:0;background:#111827;color:#f9fafb;
+ font:16px system-ui,sans-serif
+}
 main{max-width:650px;margin:auto;padding:16px}
-h1{font-size:1.55rem;margin:4px 0 8px}.sub,.small{color:#cbd5e1;line-height:1.45}.sub{font-size:.94rem}
+h1{font-size:1.55rem}
+.sub,.small{color:#cbd5e1;line-height:1.45}
 #status{margin:14px 0;padding:12px;border-radius:10px;background:#263449;font-weight:650}
-#board{display:grid;grid-template-columns:repeat(9,1fr);width:min(96vw,600px);margin:12px auto;border:5px solid #5b4635;border-radius:5px;overflow:hidden;touch-action:manipulation}
-.square,.coord{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;user-select:none}
+#board{
+ display:grid;grid-template-columns:repeat(9,1fr);
+ width:min(96vw,600px);margin:12px auto;
+ border:5px solid #5b4635;overflow:hidden
+}
+.square,.coord{
+ aspect-ratio:1;display:flex;align-items:center;
+ justify-content:center;position:relative;user-select:none
+}
 .square{font-size:clamp(25px,7.2vw,52px);cursor:pointer}
-.light{background:var(--light)}.dark{background:var(--dark)}
-.coord{background:#e8e0d3;color:#493b30;font-size:clamp(11px,3vw,16px);font-weight:800;cursor:default}
-.corner{background:#e8e0d3}
-.piece-white{color:#fff;text-shadow:0 1px 2px #111,0 0 3px #111}
+.light{background:var(--light)}
+.dark{background:var(--dark)}
+.coord{background:#e8e0d3;color:#493b30;font-size:clamp(11px,3vw,16px);font-weight:800}
+.piece-white{color:white;text-shadow:0 1px 2px #111,0 0 3px #111}
 .piece-black{color:#111;text-shadow:0 1px 1px #fff8}
 .selected{outline:4px solid #facc15;outline-offset:-4px}
-.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#166534;opacity:.65;position:absolute}
+.target:after{
+ content:"";width:22%;height:22%;border-radius:50%;
+ background:#166534;opacity:.65;position:absolute
+}
 .last{box-shadow:inset 0 0 0 4px #facc1580}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
-button{border:0;border-radius:9px;padding:12px 10px;font-weight:700;font-size:15px;background:#2563eb;color:white;cursor:pointer}
-button.secondary{background:#475569}button:disabled{opacity:.45}
+button{
+ border:0;border-radius:9px;padding:12px 10px;
+ font-weight:700;font-size:15px;background:#2563eb;
+ color:white;cursor:pointer
+}
+button.secondary{background:#475569}
+button:disabled{opacity:.45}
 .panel{background:#1f2937;padding:13px;border-radius:12px;margin-top:12px}
-input{width:100%;background:#0b1220;color:#e5e7eb;border:1px solid #475569;border-radius:8px;padding:11px;font-size:15px}
-.small{font-size:.84rem}#moves{line-height:1.7;overflow-wrap:anywhere}
-#invite{display:none;overflow-wrap:anywhere;color:#93c5fd}
+#moves{line-height:1.7;overflow-wrap:anywhere}
+#invite{overflow-wrap:anywhere;color:#93c5fd}
 </style>
 </head>
-<body><main>
+
+<body>
+<main>
+
 <h1>♟ Live WhatsApp Chess</h1>
-<div class="sub">Create a room and send the invitation link to your opponent. Moves sync automatically while both players are connected.</div>
-<div id="status" role="status">Choose “Create game” to start a new match.</div>
+
+<div class="sub">
+Create a room and send the invitation link to your opponent.
+Moves sync automatically through Firebase.
+</div>
+
+<div id="status">Connecting to Firebase...</div>
+
 <div class="controls">
 <button id="create">Create game (White)</button>
 <button class="secondary" id="copyLink" disabled>Copy invitation link</button>
 </div>
+
 <div class="panel" id="invitePanel" style="display:none">
 <strong>Send this link to your opponent</strong>
 <p id="invite"></p>
-<div class="small">Your opponent opens this link and joins as Black.</div>
+<div class="small">Your opponent joins as Black.</div>
 </div>
-<div id="board" aria-label="Chessboard"></div>
+
+<div id="board"></div>
+
 <div class="controls">
 <button class="secondary" id="flip">Flip board</button>
 <button class="secondary" id="new">New game</button>
 </div>
+
 <section class="panel">
-<strong>Moves</strong><div id="moves">No moves yet.</div>
-<div class="small" id="role" style="margin-top:8px">You haven't joined a game yet.</div>
+<strong>Moves</strong>
+<div id="moves">No moves yet.</div>
+<div class="small" id="role">Not connected.</div>
 </section>
-<div class="small" style="margin:12px 2px">Both players need an internet connection and must keep the game page open. This version uses PeerJS for matchmaking and a direct peer-to-peer connection. It does not save games after both players leave. If PeerJS is blocked by your network, room creation will fail; try another Wi-Fi/mobile network or a VPN, or use a hosted database-based multiplayer service instead.</div>
+
+<div class="small" style="margin-top:12px">
+Games are saved in Firebase Realtime Database.
+Both players need an internet connection.
+</div>
+
 </main>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
 <script>
 (()=>{
+"use strict";
+
 const $=id=>document.getElementById(id);
-if(typeof Chess==="undefined"||typeof Peer==="undefined"){$("status").textContent="Could not load the game libraries. Check your internet connection and reload.";return;}
-const game=new Chess(),glyph={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
-let role=null,peer=null,conn=null,room=null,selected=null,targets=[],last=[],flipped=false,ready=false;
-const fromLink=location.hash.match(/(?:peer|room)=([a-z0-9-]+)/i);
-function setStatus(t){$("status").textContent=t;}
+
+const firebaseConfig={
+ apiKey:"AIzaSyDnzDPlWNHqHoiSgMxLO6ZYQYrAmS5YlBQ",
+ authDomain:"whatsapp-chess.firebaseapp.com",
+ databaseURL:"https://whatsapp-chess-default-rtdb.firebaseio.com",
+ projectId:"whatsapp-chess",
+ storageBucket:"whatsapp-chess.firebasestorage.app",
+ messagingSenderId:"959550513008",
+ appId:"1:959550513008:web:88801000e8ff23c52af9b5",
+ measurementId:"G-MWQ1W1L2MZ"
+};
+
+if(typeof Chess==="undefined"){
+ $("status").textContent="Chess library failed to load.";
+ return;
+}
+
+firebase.initializeApp(firebaseConfig);
+
+const auth=firebase.auth();
+const db=firebase.database();
+const game=new Chess();
+
+const glyph={
+ wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",
+ bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"
+};
+
+let uid=null;
+let role=null;
+let room=null;
+let roomRef=null;
+let roomListener=null;
+let selected=null;
+let targets=[];
+let last=[];
+let flipped=false;
+let ready=false;
+let busy=false;
+
+function setStatus(t){
+ $("status").textContent=t;
+}
+
 function render(){
- const board=$("board");board.innerHTML="";const arr=game.board();
+ const board=$("board");
+ board.innerHTML="";
+ const arr=game.board();
+
  for(let vr=0;vr<8;vr++){
-  const r=flipped?7-vr:vr,rank=document.createElement("div");rank.className="coord";rank.textContent=8-r;board.appendChild(rank);
+  const r=flipped?7-vr:vr;
+  const rank=document.createElement("div");
+  rank.className="coord";
+  rank.textContent=8-r;
+  board.appendChild(rank);
+
   for(let vc=0;vc<8;vc++){
-   const c=flipped?7-vc:vc,sq="abcdefgh"[c]+(8-r),piece=arr[r][c],el=document.createElement("div");
+   const c=flipped?7-vc:vc;
+   const sq="abcdefgh"[c]+(8-r);
+   const piece=arr[r][c];
+   const el=document.createElement("div");
+
    el.className="square "+((r+c)%2?"dark":"light");
-   if(selected===sq)el.classList.add("selected");if(targets.includes(sq))el.classList.add("target");if(last.includes(sq))el.classList.add("last");
-   if(piece){el.textContent=glyph[piece.color+piece.type];el.classList.add(piece.color==="w"?"piece-white":"piece-black");}
-   el.setAttribute("aria-label",sq+(piece?" "+piece.type:""));el.addEventListener("click",()=>tap(sq));board.appendChild(el);
+
+   if(selected===sq)el.classList.add("selected");
+   if(targets.includes(sq))el.classList.add("target");
+   if(last.includes(sq))el.classList.add("last");
+
+   if(piece){
+    el.textContent=glyph[piece.color+piece.type];
+    el.classList.add(piece.color==="w"?"piece-white":"piece-black");
+   }
+
+   el.setAttribute("aria-label",sq);
+   el.addEventListener("click",()=>tap(sq));
+   board.appendChild(el);
   }
  }
- const corner=document.createElement("div");corner.className="coord corner";board.appendChild(corner);
- for(let vc=0;vc<8;vc++){const c=flipped?7-vc:vc,e=document.createElement("div");e.className="coord";e.textContent="abcdefgh"[c];board.appendChild(e);}
- let s=role?((game.turn()===role?"Your turn":"Opponent's turn")+" — you are "+(role==="w"?"White":"Black")):"Create or join a game";
- if(game.in_checkmate())s="Checkmate — "+(game.turn()==="w"?"Black":"White")+" wins!";
- else if(game.in_draw())s="Draw game";
- else if(game.in_check())s+=" — check!";
- $("moves").textContent=game.history().length?game.history().map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):"No moves yet.";
- $("role").textContent=role?(role==="w"?"You play White.":"You play Black."):"Not connected to a game.";
+
+ const corner=document.createElement("div");
+ corner.className="coord";
+ board.appendChild(corner);
+
+ for(let vc=0;vc<8;vc++){
+  const c=flipped?7-vc:vc;
+  const e=document.createElement("div");
+  e.className="coord";
+  e.textContent="abcdefgh"[c];
+  board.appendChild(e);
+ }
+
+ let s=role?
+  ((game.turn()===role?"Your turn":"Opponent's turn")+" — "+(role==="w"?"White":"Black")):
+  "Create or join a game";
+
+ if(game.in_checkmate()){
+  s="Checkmate — "+(game.turn()==="w"?"Black":"White")+" wins!";
+ }else if(game.in_draw()){
+  s="Draw game";
+ }else if(game.in_check()){
+  s+=" — check!";
+ }
+
+ $("moves").textContent=game.history().length?
+  game.history().map((m,i)=>(i%2===0?Math.floor(i/2)+1+". ":"")+m).join("  "):
+  "No moves yet.";
+
+ $("role").textContent=role?
+  (role==="w"?"You play White.":"You play Black."):
+  "Not connected.";
 }
-function tap(sq){
- if(!ready||!role||game.game_over()||game.turn()!==role)return;
- if(selected){const move=game.move({from:selected,to:sq,promotion:"q"});if(move){last=[move.from,move.to];selected=null;targets=[];render();send({type:"position",fen:game.fen(),last, san:move.san});return;}}
- const p=game.get(sq);if(p&&p.color===role){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);}else{selected=null;targets=[];}render();
+
+function stopListening(){
+ if(roomRef&&roomListener){
+  roomRef.off("value",roomListener);
+ }
+ roomListener=null;
+ roomRef=null;
 }
-function send(data){if(conn&&conn.open)conn.send(data);}
-function onData(data){
- if(!data||typeof data!=="object")return;
- if(data.type==="init"||data.type==="position"){
-  if(typeof data.fen!=="string")return;
-  const ok=game.load(data.fen);if(!ok){setStatus("Received an invalid board position.");return;}
-  last=Array.isArray(data.last)?data.last:[];selected=null;targets=[];render();
-  if(data.type==="init"){ready=true;setStatus("Connected! You are Black. White moves first.");}
-  else setStatus(game.turn()===role?"Your turn.":"Opponent's turn.");
+
+async function ensureLogin(){
+ if(auth.currentUser){
+  uid=auth.currentUser.uid;
+ }else{
+  const result=await auth.signInAnonymously();
+  uid=result.user.uid;
  }
 }
-function attach(c){
- conn=c;c.on("open",()=>{if(role==="w"){ready=true;c.send({type:"init",fen:game.fen(),last:[]});setStatus("Opponent connected. You are White — make the first move.");}else{setStatus("Connected. Waiting for White's position…");}});
- c.on("data",onData);c.on("close",()=>{ready=false;setStatus("Opponent disconnected. Reopen the invitation link to reconnect.");});
- c.on("error",e=>setStatus("Connection issue: "+e.message));
-}
-function makeRoom(){
- if(peer)peer.destroy();if(conn)conn.close();
- role="w";ready=false;game.reset();last=[];selected=null;targets=[];flipped=false;
- $("invitePanel").style.display="none";$("copyLink").disabled=true;
- setStatus("Connecting to the matchmaking service…");
- // Let PeerJS allocate a unique ID. Hard-coded IDs can collide with other users.
- peer=new Peer(undefined,{debug:1});
- peer.on("open",id=>{
-  room=id;
-  const url=location.href.split("#")[0]+"#peer="+encodeURIComponent(id);
-  $("invite").textContent=url;$("invite").style.display="block";
-  $("invitePanel").style.display="block";$("copyLink").disabled=false;
-  setStatus("Room created. Send the invitation link and wait for Black to join.");
+
+function listenToRoom(){
+ stopListening();
+
+ roomRef=db.ref("rooms/"+room);
+
+ roomListener=snap=>{
+  if(!snap.exists()){
+   ready=false;
+   setStatus("Game room no longer exists.");
+   return;
+  }
+
+  const data=snap.val();
+
+  if(data.whiteUid!==uid&&data.blackUid!==uid){
+   ready=false;
+   setStatus("You are not a player in this game.");
+   return;
+  }
+
+  if(data.fen!==game.fen()){
+   if(!game.load(data.fen)){
+    setStatus("Invalid game position received.");
+    return;
+   }
+
+   last=Array.isArray(data.last)?data.last:[];
+   selected=null;
+   targets=[];
+  }
+
+  ready=!!data.blackUid;
+
+  if(!data.blackUid){
+   setStatus("Room created. Waiting for Black to join.");
+  }else if(game.game_over()){
+   ready=false;
+   setStatus(game.in_checkmate()?"Checkmate!":"Draw game.");
+  }else{
+   setStatus(game.turn()===role?"Your turn.":"Opponent's turn.");
+  }
+
   render();
+ };
+
+ roomRef.on("value",roomListener,error=>{
+  ready=false;
+  setStatus("Firebase error: "+error.message);
  });
- peer.on("connection",c=>{if(conn){c.close();return;}attach(c);});
- peer.on("disconnected",()=>setStatus("Matchmaking server disconnected. Your existing game connection may still work; reload to reconnect."));
- peer.on("error",e=>{
-  const msg=e.type==="network"
-   ?"Cannot reach PeerJS matchmaking over the network. Check Wi-Fi/mobile data, VPN or browser blocking; if it persists, this network may block PeerJS."
-   :"Couldn't create room ("+e.type+"): "+(e.message||"Please try again.");
-  setStatus(msg);
- });
+}
+
+async function makeRoom(){
+ if(busy)return;
+ busy=true;
+
+ try{
+  await ensureLogin();
+
+  stopListening();
+
+  role="w";
+  ready=false;
+  game.reset();
+  last=[];
+  selected=null;
+  targets=[];
+  flipped=false;
+
+  const ref=db.ref("rooms").push();
+  room=ref.key;
+
+  await ref.set({
+   fen:game.fen(),
+   last:[],
+   whiteUid:uid,
+   blackUid:null,
+   createdAt:firebase.database.ServerValue.TIMESTAMP
+  });
+
+  const url=location.href.split("#")[0]+"#room="+room;
+
+  $("invite").textContent=url;
+  $("invitePanel").style.display="block";
+  $("copyLink").disabled=false;
+
+  listenToRoom();
+  setStatus("Game created. Send your WhatsApp invitation!");
+
+ }catch(e){
+  setStatus("Could not create game: "+e.message);
+ }finally{
+  busy=false;
+  render();
+ }
+}
+
+async function joinRoom(id){
+ try{
+  await ensureLogin();
+
+  stopListening();
+
+  room=id;
+  role="b";
+  ready=false;
+  flipped=true;
+  game.reset();
+
+  const ref=db.ref("rooms/"+room);
+
+  const result=await ref.transaction(data=>{
+   if(!data||!data.whiteUid)return;
+   if(data.blackUid&&data.blackUid!==uid)return;
+   data.blackUid=uid;
+   return data;
+  });
+
+  if(!result.committed){
+   role=null;
+   setStatus("Room unavailable or already full.");
+   return;
+  }
+
+  listenToRoom();
+  setStatus("Joined! Loading game...");
+
+ }catch(e){
+  role=null;
+  setStatus("Could not join: "+e.message);
+ }
+}
+
+async function tap(sq){
+ if(!ready||!role||busy||game.game_over()||game.turn()!==role)return;
+
+ if(selected){
+  const move=game.move({
+   from:selected,
+   to:sq,
+   promotion:"q"
+  });
+
+  if(move){
+   selected=null;
+   targets=[];
+   last=[move.from,move.to];
+   render();
+
+   busy=true;
+   try{
+    const result=await roomRef.transaction(data=>{
+     if(!data||data.fen!==previousFen)return;
+     const updated=new Chess(data.fen);
+     const played=updated.move({
+      from:move.from,
+      to:move.to,
+      promotion:"q"
+     });
+     if(!played)return;
+     data.fen=updated.fen();
+     data.last=[move.from,move.to];
+     data.san=played.san;
+     data.updatedAt=firebase.database.ServerValue.TIMESTAMP;
+     return data;
+    });
+    if(!result.committed){
+     setStatus("Move was not saved. Refresh the game position.");
+     ready=false;
+    }
+   }catch(e){
+    setStatus("Could not save move: "+e.message);
+    ready=false;
+   }finally{
+    busy=false;
+   }
+   return;
+  }
+ }
+
+ const p=game.get(sq);
+
+ if(p&&p.color===role){
+  selected=sq;
+  targets=game.moves({square:sq,verbose:true}).map(m=>m.to);
+ }else{
+  selected=null;
+  targets=[];
+ }
+
  render();
 }
-function joinRoom(id){
- if(peer)peer.destroy();role="b";ready=false;room=id;flipped=true;game.reset();render();
- setStatus("Connecting to matchmaking service…");
- peer=new Peer(undefined,{debug:1});
- peer.on("open",()=>{
-  setStatus("Matchmaking connected. Contacting White's game…");
-  const c=peer.connect(id,{reliable:true});attach(c);
- });
- peer.on("error",e=>{
-  const msg=e.type==="network"
-   ?"Cannot reach PeerJS matchmaking. Check your connection, VPN or browser network restrictions."
-   :"Couldn't join ("+e.type+"): "+(e.message||"Ask White to create a fresh link.");
-  setStatus(msg);
- });
+
+let previousFen=game.fen();
+
+function startMoveTracking(){
+ const originalTap=window.chessTap;
 }
+
 $("create").onclick=makeRoom;
-$("new").onclick=()=>{if(confirm("Start a new game? This will disconnect the current match.")){location.hash="";$("invitePanel").style.display="none";$("copyLink").disabled=true;makeRoom();}};
-$("copyLink").onclick=async()=>{const text=$("invite").textContent;try{await navigator.clipboard.writeText(text);setStatus("Invitation link copied. Send it on WhatsApp.");}catch(e){setStatus("Copy the invitation link shown above and send it on WhatsApp.");}};
-$("flip").onclick=()=>{flipped=!flipped;render();};
+
+$("new").onclick=()=>{
+ if(confirm("Start a new game?")){
+  stopListening();
+  location.hash="";
+  $("invitePanel").style.display="none";
+  $("copyLink").disabled=true;
+  role=null;
+  room=null;
+  ready=false;
+  makeRoom();
+ }
+};
+
+$("copyLink").onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText($("invite").textContent);
+  setStatus("Invitation link copied. Send it on WhatsApp.");
+ }catch(e){
+  setStatus("Copy the invitation link manually.");
+ }
+};
+
+$("flip").onclick=()=>{
+ flipped=!flipped;
+ render();
+};
+
 render();
-if(fromLink)joinRoom(fromLink[1]);
+
+const match=location.hash.match(/(?:^#|&)room=([A-Za-z0-9_-]+)/);
+
+ensureLogin().then(()=>{
+ setStatus("Firebase connected. Create a game!");
+ if(match)joinRoom(decodeURIComponent(match[1]));
+}).catch(e=>{
+ setStatus("Firebase login failed: "+e.message);
+});
+
 })();
-</script></body></html>
+</script>
+</body>
+</html>
